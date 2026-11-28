@@ -13,6 +13,8 @@ const app = criarApp({
   email: criarEmail(env),
   chavePrivadaPem,
   webhookToken: env.ASAAS_WEBHOOK_TOKEN,
+  downloadsDir: env.DOWNLOADS_DIR || '/opt/roxou-mobilidade-downloads',
+  canalCompletoChave: env.CANAL_COMPLETO_CHAVE,
 });
 const porta = Number(env.PORTA || 3105);
 app.listen(porta, '127.0.0.1', () => console.log(`API do Roxou Mobilidade na porta ${porta}`));

@@ -94,3 +94,21 @@ test('teste grátis só uma vez por aparelho, e no máximo 2 celulares', { skip:
   await entrar('tres@x.com', 'c');
   assert.equal((await chamar('GET', '/v1/licenca', null, s1)).status, 401);
 });
+
+test('atualização: testador aberto, completo só com a chave', async () => {
+  const dir = fs.mkdtempSync('/tmp/roxou-dl-');
+  fs.writeFileSync(`${dir}/testador.json`, JSON.stringify({ versionCode: 50, versionName: '0.3.50' }));
+  fs.writeFileSync(`${dir}/testador.apk`, 'APK');
+  fs.writeFileSync(`${dir}/completo.json`, JSON.stringify({ versionCode: 51 }));
+  const app = criarApp({ db: { query: async () => ({ rows: [] }) }, downloadsDir: dir, canalCompletoChave: 'segredo-canal' });
+  const srv = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
+  const b = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    const v = await (await fetch(`${b}/v1/app/testador/versao`)).json();
+    assert.equal(v.versionCode, 50);
+    assert.equal(await (await fetch(b + v.url)).text(), 'APK');
+    assert.equal((await fetch(`${b}/v1/app/completo/versao`)).status, 404);
+    assert.equal((await fetch(`${b}/v1/app/completo/versao`, { headers: { 'x-canal-chave': 'segredo-canal' } })).status, 200);
+    assert.equal((await fetch(`${b}/v1/app/outro/versao`)).status, 404);
+  } finally { srv.close(); }
+});

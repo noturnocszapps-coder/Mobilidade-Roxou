@@ -1,6 +1,8 @@
 // Rotas da API do Roxou Mobilidade.
 // O app só fala com esta API. Nenhuma senha de banco ou chave do Asaas vai no APK.
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import express from 'express';
 import { decidirAcesso, emitirLicenca } from './licenca.js';
 
@@ -16,7 +18,7 @@ class Erro extends Error {
 }
 
 /** Monta a API. `db` é um pg.Pool (ou algo com .query). */
-export function criarApp({ db, asaas, email, chavePrivadaPem, webhookToken, agora = () => new Date() }) {
+export function criarApp({ db, asaas, email, chavePrivadaPem, webhookToken, downloadsDir, canalCompletoChave, agora = () => new Date() }) {
   const app = express();
   app.use(express.json({ limit: '100kb' }));
   const q = async (sql, params) => (await db.query(sql, params)).rows;
@@ -79,6 +81,39 @@ export function criarApp({ db, asaas, email, chavePrivadaPem, webhookToken, agor
   }
 
   app.get('/v1/saude', (_req, res) => res.json({ ok: true }));
+
+  // Atualização do app pela internet. O GitHub Actions manda para downloadsDir:
+  // <canal>.apk e <canal>.json ({ versionCode, versionName, notas }).
+  // Canal "testador" é aberto (o APK vence sozinho). Canal "completo" exige a chave do canal.
+  function canalLiberado(req) {
+    const canal = req.params.canal;
+    if (!['completo', 'testador'].includes(canal) || !downloadsDir) return null;
+    if (canal === 'completo') {
+      const chave = String(req.get('x-canal-chave') || req.query.chave || '');
+      if (!canalCompletoChave || chave.length !== canalCompletoChave.length
+          || !crypto.timingSafeEqual(Buffer.from(chave), Buffer.from(canalCompletoChave))) return null;
+    }
+    return canal;
+  }
+
+  app.get('/v1/app/:canal/versao', (req, res) => {
+    const canal = canalLiberado(req);
+    if (!canal) return res.status(404).json({ erro: 'Canal não encontrado.' });
+    try {
+      const info = JSON.parse(fs.readFileSync(path.join(downloadsDir, `${canal}.json`), 'utf8'));
+      res.json({ ...info, url: `/v1/app/${canal}/baixar` });
+    } catch {
+      res.status(404).json({ erro: 'Nenhuma versão publicada.' });
+    }
+  });
+
+  app.get('/v1/app/:canal/baixar', (req, res) => {
+    const canal = canalLiberado(req);
+    if (!canal) return res.status(404).json({ erro: 'Canal não encontrado.' });
+    const arquivo = path.join(downloadsDir, `${canal}.apk`);
+    if (!fs.existsSync(arquivo)) return res.status(404).json({ erro: 'Nenhuma versão publicada.' });
+    res.download(arquivo, `roxou-mobilidade-${canal}.apk`, { headers: { 'Content-Type': 'application/vnd.android.package-archive' } });
+  });
 
   app.get('/v1/planos', rota(async (_req, res) => {
     const planos = await q(

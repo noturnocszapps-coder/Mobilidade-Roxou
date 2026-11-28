@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import br.com.roxou.mobilidade.overlay.OfferLog
@@ -116,6 +118,23 @@ fun RoxouNavHost(repo: RoxouRepository) {
     var planos by rememberSaveable { mutableStateOf(false) }
     val licencas = remember { LicencaStore.get(context.applicationContext) }
     val conta by licencas.estado.collectAsStateWithLifecycle()
+    // Atualização pela internet: ao abrir o app, pergunta ao servidor se há versão nova.
+    var versaoNova by remember { mutableStateOf<br.com.roxou.mobilidade.data.conta.VersaoNova?>(null) }
+    LaunchedEffect(Unit) { versaoNova = br.com.roxou.mobilidade.data.conta.Atualizacao.verificar(context.applicationContext) }
+    versaoNova?.let { v ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { versaoNova = null },
+            title = { Text("Nova versão do Roxou") },
+            text = { Text("Versão ${v.versionName} disponível." + if (v.notas.isNotBlank()) "\n\n${v.notas}" else "") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(v.urlDownload)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    versaoNova = null
+                }) { Text("Atualizar") }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { versaoNova = null }) { Text("Depois") } },
+        )
+    }
     var novaCorrida by rememberSaveable { mutableStateOf(false) }
     var leituraLigada by remember { mutableStateOf(isReaderOn(context)) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle

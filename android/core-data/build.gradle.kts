@@ -12,6 +12,8 @@ android {
         // Vêm das variáveis do GitHub (Settings > Secrets and variables > Actions > Variables).
         buildConfigField("String", "API_URL", "\"${System.getenv("ROXOU_API_URL").orEmpty()}\"")
         buildConfigField("String", "CHAVE_PUBLICA", "\"${System.getenv("ROXOU_LICENCA_CHAVE_PUBLICA").orEmpty()}\"")
+        // Chave do canal "completo" de atualização (secret ROXOU_CANAL_CHAVE). Vazia no APK de testador.
+        buildConfigField("String", "CANAL_CHAVE", "\"${System.getenv("ROXOU_CANAL_CHAVE").orEmpty()}\"")
         buildConfigField("String", "CERT_SHA256", "\"${System.getenv("ROXOU_CERT_SHA256").orEmpty().replace(":", "").lowercase()}\"")
     }
     buildFeatures { buildConfig = true }
