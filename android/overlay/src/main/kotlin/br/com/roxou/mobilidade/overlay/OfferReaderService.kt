@@ -87,6 +87,28 @@ class OfferReaderService : AccessibilityService() {
     private var lastDriverWindowChange = 0L
     private var activeApp = ""
 
+    /** Resumo a cada 5 min no registro: mostra se o Radar está vendo a Uber/99 mesmo quando nenhuma oferta é lida. */
+    private var beatAt = 0L
+    private var beatEvents = 0
+    private var beatDriverScreens = 0
+    private var beatIdHits = 0
+    private var beatScans = 0
+    private var beatNoShot = 0
+    private var beatOfferLike = 0
+    private var lastOfferLikeLog = 0L
+    private var lastShotError = 0L
+
+    private fun heartbeat(now: Long) {
+        if (beatAt == 0L) { beatAt = now; return }
+        if (now - beatAt < 300_000) return
+        Diag.log(
+            "Radar ativo (5 min): $beatEvents eventos da Uber/99, $beatDriverScreens com o app na tela, " +
+                "$beatIdHits com marca de cartão, $beatScans leituras da tela, $beatNoShot sem print, $beatOfferLike com cara de oferta"
+        )
+        beatAt = now
+        beatEvents = 0; beatDriverScreens = 0; beatIdHits = 0; beatScans = 0; beatNoShot = 0; beatOfferLike = 0
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         Diag.init(this)
@@ -145,9 +167,11 @@ class OfferReaderService : AccessibilityService() {
         if (pkg in DRIVER_APPS) {
             if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) lastDriverWindowChange = now
             Diag.update { it.copy(lastEventAt = System.currentTimeMillis(), lastEventApp = appName(pkg), eventsCount = it.eventsCount + 1) }
+            beatEvents++
         } else {
             lastDriverWindowChange = now
         }
+        heartbeat(now)
         if (now - lastCheck < 250) return
         lastCheck = now
         checkForOffer(now)
@@ -192,6 +216,7 @@ class OfferReaderService : AccessibilityService() {
             return
         }
         panel?.setDriverAppOnScreen(true)
+        beatDriverScreens++
 
         var found = ""
         for (r in driverRoots) {
@@ -199,6 +224,7 @@ class OfferReaderService : AccessibilityService() {
             val hit = TRIGGERS.getValue(pkg).any { id -> r.findAccessibilityNodeInfosByViewId("$pkg:id/$id").isNotEmpty() }
             if (hit) { found = pkg; break }
         }
+        if (found.isNotEmpty()) beatIdHits++
 
         if (found.isEmpty()) {
             if (offerVisible && !offerByScan && now - lastOfferSeen > 2_000) endOffer("cartão sumiu")
@@ -211,6 +237,7 @@ class OfferReaderService : AccessibilityService() {
             // Continua lendo durante a corrida: a 99/Uber mostram ofertas novas por cima da corrida atual.
             if (big != null && !shotPending && now - lastScan > interval) {
                 lastScan = now
+                beatScans++
                 shoot(0, big.packageName.toString(), byScan = true)
             }
             return
@@ -285,6 +312,7 @@ class OfferReaderService : AccessibilityService() {
 
     private fun onScreenText(lines: List<OcrLine>?, pkg: String, byScan: Boolean) {
         if (lines == null) {
+            beatNoShot++
             if (!byScan) Diag.discard("${appName(pkg)}: o Android não entregou o print da tela")
             return
         }
@@ -292,6 +320,18 @@ class OfferReaderService : AccessibilityService() {
         val offer = OfferParser.parse(lines, platform)
         if (offer == null) {
             if (byScan) {
+                // Leitura de fundo que tem valor e tempo mas não virou oferta: antes não deixava rastro nenhum.
+                val legsScan = lines.count { Regex("""\d+\s*min""").containsMatchIn(it.text) }
+                val moneyScan = lines.count { it.text.contains("R$") }
+                if (legsScan >= 1 && moneyScan >= 1) {
+                    beatOfferLike++
+                    val t = SystemClock.uptimeMillis()
+                    if (t - lastOfferLikeLog > 30_000) {
+                        lastOfferLikeLog = t
+                        Diag.log("Leitura da tela com valor e tempo, sem oferta montada: " +
+                            lines.sortedBy { it.top }.joinToString(" | ") { Diag.mask(it.text) }.take(900))
+                    }
+                }
                 // Oferta lida e agora sumiu (inclusive a que veio por cima da corrida, com a marca do cartão ainda na tela).
                 if (offerVisible && (offerByScan || readKey != null)) endOffer("leitura não achou mais a oferta")
                 else {
@@ -599,7 +639,11 @@ class OfferReaderService : AccessibilityService() {
                         .addOnFailureListener { bmp.recycle(); done(null) }
                 }
 
-                override fun onFailure(errorCode: Int) = done(null)
+                override fun onFailure(errorCode: Int) {
+                    val t = SystemClock.uptimeMillis()
+                    if (t - lastShotError > 60_000) { lastShotError = t; Diag.log("Print recusado pelo Android (código $errorCode)") }
+                    done(null)
+                }
             })
         } catch (_: Exception) {
             done(null)
