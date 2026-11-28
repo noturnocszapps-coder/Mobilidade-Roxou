@@ -110,7 +110,7 @@ fun DashboardScreen(repo: RoxouRepository, recursos: Recursos) {
                     onAbrirFinancas = { if (recursos.financas) tela = "financas" },
                     radarEstado = radarEstado,
                     onArrumarRadar = {
-                        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        abrirLeituraDeOfertas(context)
                     },
                     onAbrirDiagnostico = { tela = "diag" },
                 )
@@ -206,7 +206,7 @@ private fun RadarToggle(repo: RoxouRepository, notaMinima: Double, onResumo: (Of
                 "Toque aqui e ligue \"Roxou\" em Apps instalados (ou Serviços instalados)",
                 color = RoxouColors.Red, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth().clickable {
-                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    abrirLeituraDeOfertas(context)
                 }.padding(start = 18.dp, end = 18.dp, bottom = 12.dp),
             )
         }

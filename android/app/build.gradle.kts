@@ -7,6 +7,8 @@ plugins {
 // No GitHub Actions, cada execução ganha um número maior (GITHUB_RUN_NUMBER),
 // para o Android aceitar o APK novo como atualização do anterior.
 val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+// Chave própria (secrets ROXOU_KEYSTORE_BASE64 e ROXOU_KEYSTORE_SENHA). Sem ela, segue a chave de debug.
+val temChavePropria = !System.getenv("ROXOU_KEYSTORE_ARQUIVO").isNullOrBlank()
 
 android {
     namespace = "br.com.roxou.mobilidade"
@@ -25,11 +27,13 @@ android {
         // GitHub Actions teria uma assinatura diferente e o celular recusaria a
         // atualização ("app não instalado"). Serve só para debug, nunca para a Play Store.
         // Versão de venda: chave própria, guardada só nos Secrets do GitHub (nunca no repositório).
+        // Também assina o APK do Fernando e o de testador quando o secret existe: uma chave própria
+        // ("Roxou Mobilidade") no lugar da chave de debug ajuda o Play Protect a confiar no app.
         create("venda") {
             System.getenv("ROXOU_KEYSTORE_ARQUIVO")?.let { storeFile = file(it) }
             storePassword = System.getenv("ROXOU_KEYSTORE_SENHA")
-            keyAlias = System.getenv("ROXOU_KEY_ALIAS")
-            keyPassword = System.getenv("ROXOU_KEY_SENHA")
+            keyAlias = System.getenv("ROXOU_KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "roxou"
+            keyPassword = System.getenv("ROXOU_KEY_SENHA")?.takeIf { it.isNotBlank() } ?: System.getenv("ROXOU_KEYSTORE_SENHA")
         }
         getByName("debug") {
             storeFile = rootProject.file("keystore/debug.keystore")
@@ -41,7 +45,10 @@ android {
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (temChavePropria) signingConfigs.getByName("venda") else signingConfigs.getByName("debug")
+            // APK do Fernando: sem a marca "depurável", que o Play Protect trata como suspeita.
+            // (Os módulos de biblioteca continuam em debug, então o modo de teste não muda.)
+            isDebuggable = false
         }
         release {
             signingConfig = signingConfigs.getByName("venda")
@@ -53,7 +60,7 @@ android {
         // APK de testador: igual ao de venda (R8), assinado com a chave de teste e ativado por código.
         create("avaliacao") {
             initWith(getByName("release"))
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (temChavePropria) signingConfigs.getByName("venda") else signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
         }
     }

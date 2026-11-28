@@ -78,6 +78,7 @@ class OfferReaderService : AccessibilityService() {
     private var beatOfferLike = 0
     private var lastOfferLikeLog = 0L
     private var lastShotError = 0L
+    private var driverMisses = 0
 
     private val loop = object : Runnable {
         override fun run() {
@@ -142,8 +143,8 @@ class OfferReaderService : AccessibilityService() {
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg !in IGNORED && pkg != packageName) {
             panel?.setDriverAppOnScreen(pkg in DRIVER_APPS)
         }
-        // TYPE_WINDOWS_CHANGED não traz pacote confiável: a oferta da Uber por cima da 99 (ou do Waze)
-        // chega assim. Então qualquer mudança de janelas também conta.
+        // TYPE_WINDOWS_CHANGED não traz pacote confiável. Com packageNames no XML ele quase não chega;
+        // a oferta da Uber por cima da 99 (ou do Waze) é pega pelo relógio de 1 s. Se chegar, conta.
         val windowsChanged = type == AccessibilityEvent.TYPE_WINDOWS_CHANGED
         if (pkg !in DRIVER_APPS && !windowsChanged) return
         if (pkg in DRIVER_APPS) {
@@ -161,8 +162,13 @@ class OfferReaderService : AccessibilityService() {
         heartbeat(now)
         screen = readScreen()
         if (screen.driverApp != null) {
+            driverMisses = 0
             panel?.setDriverAppOnScreen(true)
             beatDriverScreens++
+        } else if (++driverMisses >= 2) {
+            // O serviço só recebe eventos da Uber e da 99 (packageNames no XML), então a saída
+            // para outro app é percebida pelo relógio: 2 leituras seguidas sem o app = esconde a janela.
+            panel?.setDriverAppOnScreen(false)
         }
         if (screen.cardMark != null) beatIdHits++
         run(engine.tick(now, screen, windowChanged))

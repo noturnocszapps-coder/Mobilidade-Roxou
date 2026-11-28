@@ -1,11 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Só a Uber Driver e a 99 Motorista. O Android não entrega ao Roxou nada de outros apps
+     (bancos, WhatsApp, navegador...). Só lê: não faz gestos, não clica, não digita. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:packageNames="com.ubercab.driver,com.app99.driver"
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeWindowsChanged|typeViewClicked"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows"
     android:canRetrieveWindowContent="true"
     android:canPerformGestures="false"
+    android:canRequestFilterKeyEvents="false"
     android:canTakeScreenshot="true"
     android:isAccessibilityTool="false"
     android:description="@string/reader_description"
+    android:summary="@string/reader_summary"
     android:notificationTimeout="150" />

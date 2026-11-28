@@ -144,7 +144,7 @@ fun RoxouNavHost(repo: RoxouRepository) {
         onDispose { lifecycle.removeObserver(obs) }
     }
     val ligarLeitura = {
-        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        abrirLeituraDeOfertas(context)
     }
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
 
