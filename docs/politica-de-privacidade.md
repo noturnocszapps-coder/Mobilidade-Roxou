@@ -30,7 +30,7 @@ Não vendemos nem compartilhamos dados para publicidade. Os dados de conta só s
 Os dados do celular ficam até você apagar os dados do app ou desinstalá-lo. Os dados de conta ficam enquanto a conta existir e, depois, pelo prazo exigido pela lei fiscal.
 
 ## 6. Seus direitos
-Você pode pedir acesso, correção, cópia ou exclusão dos seus dados de conta, e revogar o consentimento da leitura a qualquer momento desligando a acessibilidade. Pedidos pelo e-mail: **[e-mail de contato do Roxou]**.
+Você pode pedir acesso, correção, cópia ou exclusão dos seus dados de conta, e revogar o consentimento da leitura a qualquer momento desligando a acessibilidade. Pedidos pelo e-mail: **contato@roxou.com.br**.
 
 ## 7. Segurança
 A comunicação com o servidor usa HTTPS. A licença é assinada digitalmente e o app confere a própria assinatura para evitar versões alteradas.
@@ -42,4 +42,4 @@ O app é destinado a motoristas maiores de 18 anos.
 Se esta política mudar, a nova versão é publicada neste endereço com a data de atualização.
 
 ## 10. Contato
-Roxou Mobilidade · **[e-mail de contato do Roxou]**
+Roxou Mobilidade · **contato@roxou.com.br**
