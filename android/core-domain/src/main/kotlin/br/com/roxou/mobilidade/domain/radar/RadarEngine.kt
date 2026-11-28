@@ -189,6 +189,12 @@ class RadarEngine(var settings: Settings = Settings()) {
             out += Effect.Lines(lines)
             return out
         }
+        // Leitura ruim do cartão que ainda está na tela ("94min", valor ilegível; registro de 28/11):
+        // não é sinal de que a oferta saiu. Antes isso abria a conferência de aceite cedo demais.
+        if (visible && looksLikeOffer(lines)) {
+            lastSeen = now
+            return out
+        }
         // Leitura sem oferta: a oferta lida saiu (inclusive a que veio por cima da corrida).
         if (visible && (visibleByScan || readKey != null)) {
             endOffer(now, "leitura não achou mais a oferta", out)
@@ -432,6 +438,14 @@ class RadarEngine(var settings: Settings = Settings()) {
             out += Effect.Log("Corrida sem fim visto: botão apagado pelo tempo")
             out += Effect.RideOver
         }
+    }
+
+    /** Texto de cartão de oferta: botão "Aceitar" ou valor junto com tempo de trajeto. */
+    private fun looksLikeOffer(lines: List<OcrLine>): Boolean {
+        val legs = lines.count { Regex("""\d+\s*min\w*\s*\(""").containsMatchIn(it.text) }
+        val money = lines.any { Regex("""R[${'$'}S]\s?\d""").containsMatchIn(it.text) }
+        val acceptButton = lines.any { Regex("""(?i)^\s*aceitar\b""").containsMatchIn(it.text) }
+        return (legs >= 1 && money) || (acceptButton && (legs >= 1 || money))
     }
 
     private fun hasAddress(o: ParsedOffer) = o.pickupAddress != null || o.dropoffAddress != null
