@@ -434,4 +434,21 @@ class RadarEngineTest {
         p.run(60_000)
         assertTrue("prints em 1 min: ${p.shots}", p.shots in 10..20)
     }
+
+    @Test fun releitura_ilegivel_do_cartao_nao_e_saida_da_oferta() {
+        // Registro de 28/11 18:03: "94min" numa releitura fez o app achar que a oferta tinha saído.
+        val p = Phone()
+        p.show(Platform.UBER, uberOnline)
+        p.run(2_000)
+        p.show(Platform.UBER, exclusivo)
+        p.run(2_000)
+        assertEquals(1, p.reads().size)
+        p.lines = listOf(l("R$ 2?,0", 1170), l("1 rnin (0.1", 1480), l("Aceitar", 2000))
+        p.run(8_000)
+        assertFalse(p.effects.any { it is Effect.Log && "saiu" in it.msg })
+        p.show(Platform.UBER, uberOnline)
+        p.run(20_000)
+        assertEquals(1, p.rejected().size)
+        assertEquals(1, p.reads().size)
+    }
 }

@@ -41,7 +41,7 @@ data class ParsedOffer(
  */
 object OfferParser {
     private val timeDist = Regex(
-        """(?:(\d{1,2})\s*h\s*)?(\d{1,3})\s*min(?:utos?)?\.?\s*\(\s*(\d+(?:[.,]\d+)?)\s*(km|m)\s*\)""",
+        """(?:(\d{1,2})\s*h\s*)?(\d{1,3})\s*min(?:utos?)?\.?\s*\(\s*(\d+(?:[.,]\d+)?)\s*(km|m)?\s*(?:\)|$)""",
         RegexOption.IGNORE_CASE,
     )
     private val money = Regex("""R\$\s?(\d{1,4})[.,](\d{2})(?!\d)(?!\s*/)""")
@@ -79,6 +79,8 @@ object OfferParser {
             .filter { l -> notFare.none { l.text.contains(it, ignoreCase = true) } }
             .filter { money.containsMatchIn(it.text) }
             .maxWithOrNull(compareBy<OcrLine> { it.height }.thenByDescending { it.top })
+            // 99 Negocia: o valor grande às vezes sai ilegível, mas o botão diz "Aceitar por R$ 8,27" (registro de 28/11).
+            ?: sorted.firstOrNull { it.text.contains("aceitar por", ignoreCase = true) && money.containsMatchIn(it.text) }
             ?: return null
         val m = money.find(fareLine.text) ?: return null
         val fare = m.groupValues[1].toLong() * 100 + m.groupValues[2].toLong()
@@ -162,6 +164,8 @@ object OfferParser {
 
     /** Letras que o OCR troca por números: "R$ 12,0l" → "R$ 12,01", "4.1l km" → "4.11 km", "1O min" → "10 min". */
     internal fun fixOcr(t: String): String = t
+        // "$" lido como "S": "RS8,68" → "R$8,68" (registro de 28/11).
+        .replace(Regex("\\bRS(?=\\s?\\d)"), "R\\$")
         .replace(Regex("(?<=\\d)[lI|](?=[\\d\\s,.)]|$|\\s*km)"), "1")
         .replace(Regex("(?<=\\d)[oO](?=\\d|\\s*min)"), "0")
 
@@ -171,9 +175,14 @@ object OfferParser {
         // Ícone lido como número na frente: "910 min" era "10 min" (registro de 28/11). Corrida de cidade
         // não leva 100+ min; com 3 dígitos, fica com os 2 últimos.
         if (hours == 0 && m.groupValues[2].length == 3 && raw >= 100) raw %= 100
-        val minutes = raw + hours * 60
         val value = m.groupValues[3].replace(',', '.').toDouble()
         val km = if (m.groupValues[4].equals("m", ignoreCase = true)) value / 1000.0 else value
+        // Mesmo ícone com 2 dígitos: "94min (1,4 km)" era "4 min" (registro de 28/11). 94 min para 1,4 km
+        // seria menos de 4 km/h; sem o 9 fica normal. Só corrige quando a leitura é impossível assim.
+        if (hours == 0 && m.groupValues[2].length == 2 && m.groupValues[2][0] == '9' && raw % 10 > 0 &&
+            km >= 0.5 && km / (raw / 60.0) < 4.0 && km / ((raw % 10) / 60.0) <= 100.0
+        ) raw %= 10
+        val minutes = raw + hours * 60
         return km to minutes
     }
 

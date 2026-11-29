@@ -221,4 +221,39 @@ class RadarAuditTest {
         val d = br.com.roxou.mobilidade.domain.offer.AcceptDetector
         assertTrue(d.looksAccepted(listOf(l("4 min", 2000), l("Embarque de Maria", 2080))))
     }
+
+    /** Registro de 28/11 18:03 (99 Negocia): ícone do relógio lido como 9 ("94min", "98min") e "(1,4" sem km. */
+    @Test fun noventa_e_nove_relogio_lido_como_9() {
+        val lines = listOf(
+            l("X Não afeta a TA", 400), l("R$ 8,26", 560, left = 67, h = 110), l("R$1,77/km", 720, left = 67),
+            l("0% de Taxa99 semanal", 860, left = 130), l("t 4,90 · 210 corridas", 1000, left = 130),
+            l("94min (1,4", 1150, left = 130), l("Rua Tal, 10, Vila", 1200, left = 130),
+            l("98min (3,3 km)", 1330, left = 130), l("Rua Outra, 20, Centro", 1380, left = 130),
+            l("Aceitar por R$8,26", 1560, left = 270),
+        )
+        val o = OfferParser.parse(lines, Platform.NINETY_NINE)!!
+        assertEquals(8_26L, o.fareCents)
+        assertEquals(4, o.pickupMinutes)
+        assertEquals(1.4, o.pickupKm, 1e-9)
+        assertEquals(8, o.tripMinutes)
+        assertEquals(3.3, o.tripKm, 1e-9)
+        assertFalse(o.timeSuspect)
+        // Viagem longa de verdade (92 min, 60 km) não muda.
+        val longa = lines.map { if (it.text.startsWith("98min")) it.copy(text = "92 min (60 km)") else it }
+        assertEquals(92, OfferParser.parse(longa, Platform.NINETY_NINE)!!.tripMinutes)
+    }
+
+    /** Registro de 28/11 17:20 (99 Negocia): valor grande ilegível, "$" lido como "S"; vale o "Aceitar por". */
+    @Test fun noventa_e_nove_valor_pelo_botao_aceitar_por() {
+        val lines = listOf(
+            l("RST42/km", 720, left = 67), l("0 0% de Taxa 99 semanal", 860, left = 130), l("4,96 116 corr", 1000, left = 130),
+            l("4 min (1,0 km)", 1150, left = 130), l("Rua Tal, 10, Vila", 1200, left = 130),
+            l("6 min (2,2 km)", 1330, left = 130), l("Rua Outra, 20, Centro", 1380, left = 130),
+            l("Aceitar por R$8,27", 1560, left = 270), l("l RS8,68 RS9,10 R$951", 1700, left = 70),
+        )
+        val o = OfferParser.parse(lines, Platform.NINETY_NINE)!!
+        assertEquals(8_27L, o.fareCents)
+        assertEquals(3.2, o.pickupKm + o.tripKm, 1e-9)
+        assertEquals("R$8,68 R$9,10", OfferParser.fixOcr("RS8,68 RS9,10"))
+    }
 }

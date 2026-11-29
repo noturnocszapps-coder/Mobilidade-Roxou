@@ -14,6 +14,7 @@ export function criarEmail(env) {
   return {
     enviarCodigo: (email, codigo) => transporte.sendMail({
       from: env.EMAIL_REMETENTE,
+      ...(env.EMAIL_RESPONDER_PARA ? { replyTo: env.EMAIL_RESPONDER_PARA } : {}),
       to: email,
       subject: `Seu código do Roxou Mobilidade: ${codigo}`,
       text: `Seu código para entrar no Roxou Mobilidade é ${codigo}.\n\nEle vale por 10 minutos. Se não foi você, ignore este e-mail.`,
