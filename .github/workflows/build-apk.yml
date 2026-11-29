@@ -87,7 +87,7 @@ jobs:
 
       # Atualização pela internet: manda os dois APKs para a VPS (só se os secrets existirem).
       - name: Publicar na VPS (atualização pelo app)
-        if: (github.head_ref == 'claude/project-thread-pp0u38' || github.ref == 'refs/heads/main')
+        if: (github.head_ref == 'claude/project-thread-pp0u38' || github.ref_name == 'claude/project-thread-pp0u38' || github.ref == 'refs/heads/main')
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USUARIO: ${{ secrets.VPS_USUARIO }}
