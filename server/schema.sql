@@ -2,7 +2,13 @@
 -- Fica num schema próprio no NT Database, separado das tabelas do guia de eventos.
 -- Pode rodar de novo sem estragar nada (só cria o que falta).
 
-CREATE SCHEMA IF NOT EXISTS mobilidade;
+-- Só cria o schema se faltar (assim o usuário não precisa de permissão CREATE no banco
+-- quando o schema já foi criado pelo administrador).
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'mobilidade') THEN
+    CREATE SCHEMA mobilidade;
+  END IF;
+END $$;
 SET search_path TO mobilidade;
 
 -- Valores que mudam sem gerar APK novo.
