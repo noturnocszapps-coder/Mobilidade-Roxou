@@ -38,9 +38,14 @@ jobs:
       - name: Rodar os testes (viradas, faixas, locação, caixa)
         run: |
           chmod +x gradlew
-          ./gradlew :core-domain:test testDebugUnitTest --no-daemon
+          ./gradlew :core-domain:test :core-licenca:test testDebugUnitTest --no-daemon
 
       - name: Gerar o APK debug
+        env:
+          ROXOU_CANAL_CHAVE: ${{ secrets.ROXOU_CANAL_CHAVE }}
+          # Sem estas variáveis, o APK de teste libera tudo (modo de teste).
+          ROXOU_API_URL: ${{ vars.ROXOU_API_URL }}
+          ROXOU_LICENCA_CHAVE_PUBLICA: ${{ vars.ROXOU_LICENCA_CHAVE_PUBLICA }}
         run: ./gradlew assembleDebug --no-daemon
 
       - name: Dar nome ao APK
@@ -56,6 +61,52 @@ jobs:
           name: roxou-mobilidade-apk
           path: android/${{ steps.apk.outputs.nome }}
           retention-days: 30
+
+      # APK de testador: R8, trava sozinho depois de ROXOU_TESTADOR_HORAS (padrão 24 h) contadas
+      # a partir deste build. Para mandar um novo, rode este workflow de novo (Re-run jobs).
+      - name: Gerar o APK de testador
+        id: testador
+        env:
+          ROXOU_TESTADOR_HORAS: ${{ vars.ROXOU_TESTADOR_HORAS || '24' }}
+          ROXOU_API_URL: ${{ vars.ROXOU_API_URL }}
+        run: |
+          export ROXOU_CERT_SHA256=$(keytool -list -v -keystore keystore/debug.keystore -storepass android -alias androiddebugkey | grep 'SHA256:' | head -1 | awk '{print $2}')
+          ./gradlew assembleAvaliacao --no-daemon
+          VENCE=$(TZ=America/Sao_Paulo date -d "+${ROXOU_TESTADOR_HORAS} hours" '+%d-%m-%Hh%M')
+          NOME="roxou-testador-vence-${VENCE}.apk"
+          cp app/build/outputs/apk/avaliacao/app-avaliacao.apk "$NOME"
+          echo "nome=$NOME" >> "$GITHUB_OUTPUT"
+          echo "### APK de testador: vence em ${VENCE} (horário de Brasília)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Guardar o APK de testador
+        uses: actions/upload-artifact@v4
+        with:
+          name: roxou-testador-apk
+          path: android/${{ steps.testador.outputs.nome }}
+          retention-days: 7
+
+      # Atualização pela internet: manda os dois APKs para a VPS (só se os secrets existirem).
+      - name: Publicar na VPS (atualização pelo app)
+        if: (github.head_ref == 'claude/project-thread-pp0u38' || github.ref_name == 'claude/project-thread-pp0u38' || github.ref == 'refs/heads/main')
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USUARIO: ${{ secrets.VPS_USUARIO }}
+          VPS_CHAVE_SSH: ${{ secrets.VPS_CHAVE_SSH }}
+          NOME_COMPLETO: ${{ steps.apk.outputs.nome }}
+          NOME_TESTADOR: ${{ steps.testador.outputs.nome }}
+        run: |
+          if [ -z "$VPS_HOST" ]; then echo "Sem VPS configurada: pulando."; exit 0; fi
+          mkdir -p ~/.ssh && echo "$VPS_CHAVE_SSH" > ~/.ssh/vps && chmod 600 ~/.ssh/vps
+          VER="0.3.${GITHUB_RUN_NUMBER}"
+          for C in completo testador; do
+            echo "{\"versionCode\": ${GITHUB_RUN_NUMBER}, \"versionName\": \"${VER}\", \"notas\": \"\"}" > "$C.json"
+          done
+          D=/opt/roxou-mobilidade-downloads
+          OPC="-i ~/.ssh/vps -o StrictHostKeyChecking=accept-new"
+          scp $OPC "$NOME_COMPLETO" "$VPS_USUARIO@$VPS_HOST:$D/completo.apk.novo"
+          scp $OPC "$NOME_TESTADOR" "$VPS_USUARIO@$VPS_HOST:$D/testador.apk.novo"
+          scp $OPC completo.json testador.json "$VPS_USUARIO@$VPS_HOST:$D/"
+          ssh $OPC "$VPS_USUARIO@$VPS_HOST" "mv $D/completo.apk.novo $D/completo.apk && mv $D/testador.apk.novo $D/testador.apk"
 
       - name: Guardar o relatório dos testes
         if: always()
