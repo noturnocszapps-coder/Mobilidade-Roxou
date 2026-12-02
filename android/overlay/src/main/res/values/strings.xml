@@ -1,4 +1,5 @@
 <resources>
     <string name="reader_label">Roxou Mobilidade – leitura de ofertas</string>
-    <string name="reader_description">Lê o valor, os km e os tempos do cartão de oferta da Uber e da 99 para mostrar se a corrida compensa. A imagem é lida no próprio celular e apagada na hora. O app nunca aceita nem recusa corridas.</string>
+    <string name="reader_summary">Lê só as ofertas da Uber Driver e da 99 Motorista</string>
+    <string name="reader_description">Este serviço funciona SÓ dentro dos apps Uber Driver e 99 Motorista. O Android não entrega a ele nada de outros apps (bancos, mensagens, navegador).\n\nQuando aparece uma oferta de corrida, ele lê o valor, os km, os tempos e os bairros, para a janela flutuante mostrar se a corrida compensa. Quando o cartão não tem texto, ele tira um print só na memória, lê os números no próprio celular e apaga a imagem na hora.\n\nNada disso sai do celular. Ele nunca clica, nunca digita e nunca aceita nem recusa corridas: quem decide é você.</string>
 </resources>

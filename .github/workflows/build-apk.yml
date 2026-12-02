@@ -40,6 +40,22 @@ jobs:
           chmod +x gradlew
           ./gradlew :core-domain:test :core-licenca:test testDebugUnitTest --no-daemon
 
+      # Chave própria do Roxou (secrets ROXOU_KEYSTORE_BASE64 e ROXOU_KEYSTORE_SENHA).
+      # Sem os secrets, os APKs continuam com a chave de debug, como antes.
+      - name: Preparar a chave própria (se existir)
+        env:
+          KEYSTORE: ${{ secrets.ROXOU_KEYSTORE_BASE64 }}
+          SENHA: ${{ secrets.ROXOU_KEYSTORE_SENHA }}
+        run: |
+          if [ -n "$KEYSTORE" ] && [ -n "$SENHA" ]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/roxou.jks"
+            echo "ROXOU_KEYSTORE_ARQUIVO=$RUNNER_TEMP/roxou.jks" >> "$GITHUB_ENV"
+            echo "ROXOU_KEYSTORE_SENHA=$SENHA" >> "$GITHUB_ENV"
+            echo "### APKs assinados com a chave própria do Roxou" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### Sem chave própria: APKs com a chave de debug" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Gerar o APK debug
         env:
           ROXOU_CANAL_CHAVE: ${{ secrets.ROXOU_CANAL_CHAVE }}
@@ -70,7 +86,11 @@ jobs:
           ROXOU_TESTADOR_HORAS: ${{ vars.ROXOU_TESTADOR_HORAS || '24' }}
           ROXOU_API_URL: ${{ vars.ROXOU_API_URL }}
         run: |
-          export ROXOU_CERT_SHA256=$(keytool -list -v -keystore keystore/debug.keystore -storepass android -alias androiddebugkey | grep 'SHA256:' | head -1 | awk '{print $2}')
+          if [ -n "$ROXOU_KEYSTORE_ARQUIVO" ]; then
+            export ROXOU_CERT_SHA256=$(keytool -list -v -keystore "$ROXOU_KEYSTORE_ARQUIVO" -storepass "$ROXOU_KEYSTORE_SENHA" -alias roxou | grep 'SHA256:' | head -1 | awk '{print $2}')
+          else
+            export ROXOU_CERT_SHA256=$(keytool -list -v -keystore keystore/debug.keystore -storepass android -alias androiddebugkey | grep 'SHA256:' | head -1 | awk '{print $2}')
+          fi
           ./gradlew assembleAvaliacao --no-daemon
           VENCE=$(TZ=America/Sao_Paulo date -d "+${ROXOU_TESTADOR_HORAS} hours" '+%d-%m-%Hh%M')
           NOME="roxou-testador-vence-${VENCE}.apk"

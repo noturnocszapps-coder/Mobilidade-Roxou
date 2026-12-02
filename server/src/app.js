@@ -82,6 +82,14 @@ export function criarApp({ db, asaas, email, chavePrivadaPem, webhookToken, down
 
   app.get('/v1/saude', (_req, res) => res.json({ ok: true }));
 
+  // Páginas públicas (Play Store, Android Developer Console e o link dentro do app).
+  // Geradas de docs/*.md por scripts/gerar-paginas.py.
+  const publico = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'public');
+  const pagina = (arquivo) => (_req, res) => res.sendFile(path.join(publico, arquivo));
+  app.get(['/privacidade', '/politica-de-privacidade'], pagina('privacidade.html'));
+  app.get('/o-que-o-app-le', pagina('o-que-o-app-le.html'));
+  app.get('/excluir-conta', (_req, res) => res.redirect(302, '/privacidade#excluir-conta'));
+
   // Atualização do app pela internet. O GitHub Actions manda para downloadsDir:
   // <canal>.apk e <canal>.json ({ versionCode, versionName, notas }).
   // Canal "testador" é aberto (o APK vence sozinho). Canal "completo" exige a chave do canal.

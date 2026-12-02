@@ -199,7 +199,7 @@ private fun ReaderCard() {
             style = MaterialTheme.typography.bodySmall,
         )
         Button(onClick = {
-            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            abrirLeituraDeOfertas(context)
         }, modifier = Modifier.fillMaxWidth()) { Text(if (on) "Abrir acessibilidade" else "Ligar leitura das ofertas") }
     }
 }
