@@ -32,6 +32,7 @@ import br.com.roxou.mobilidade.design.RoxouDesignTheme
 
 private const val PREFS = "roxou_app"
 private const val CHAVE = "divulgacao_acessibilidade_v1"
+const val POLITICA_URL = "https://api-mobilidade.roxou.com.br/privacidade"
 
 /**
  * Abre a acessibilidade do Android. Na primeira vez, mostra antes a divulgação (o que o app lê e
@@ -97,6 +98,14 @@ private fun DivulgacaoScreen(onConcordo: () -> Unit, onAgoraNao: () -> Unit) {
             modifier = Modifier.fillMaxWidth().height(52.dp),
             colors = ButtonDefaults.buttonColors(containerColor = RoxouColors.Purple),
         ) { Text("Concordo, ligar a leitura", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+        val context = androidx.compose.ui.platform.LocalContext.current
+        TextButton(onClick = {
+            runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(POLITICA_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }, modifier = Modifier.fillMaxWidth()) {
+            Text("Ler a política de privacidade", color = RoxouColors.PurpleSoft)
+        }
         TextButton(onClick = onAgoraNao, modifier = Modifier.fillMaxWidth()) {
             Text("Agora não", color = RoxouColors.TextSecondary)
         }

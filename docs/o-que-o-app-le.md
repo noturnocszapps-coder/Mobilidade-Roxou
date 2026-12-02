@@ -1,6 +1,6 @@
 # Roxou Mobilidade: o que o app lê (e o que não lê)
 
-Versão de 28/11/2026. Vale para o APK do Fernando, o de testador e o de venda.
+Versão de 29/11/2026. Vale para o APK do Fernando, o de testador e o de venda.
 
 ## Resumo em uma frase
 
@@ -41,18 +41,20 @@ Aparece por cima da Uber/99 como janela de acessibilidade. Não usa a permissão
 Nada disso sai do celular sozinho. Só sai se você mesmo tocar em "Exportar" ou "Compartilhar".
 
 ## 4. O que usa internet
-- Conta e licença: e-mail, código de entrada e a licença assinada.
-- Assinatura: nome e CPF, só na hora de pagar (Pix ou cartão pelo Asaas).
-- Atualização do app: o app pergunta ao servidor do Roxou se há versão nova.
+O app fala só com o servidor do Roxou (api-mobilidade.roxou.com.br), por HTTPS.
+- **Login (obrigatório):** e-mail e o código que chega por e-mail.
+- **Conta e licença:** ID do Android do aparelho (limite de 2 aparelhos e teste grátis uma vez) e a licença assinada. Sem internet, o app segue funcionando com a licença guardada.
+- **Assinatura:** nome e CPF, só na hora de pagar (Pix ou cartão pelo Asaas).
+- **Atualização:** o app pergunta ao servidor do Roxou se há versão nova e baixa o APK de lá.
 
-As ofertas, corridas e valores **não** são enviados.
+As ofertas, corridas, valores e metas **não** são enviados.
 
 ## 5. Permissões do app
 
 | Permissão | Para quê |
 |---|---|
 | Acessibilidade (ligada por você) | Ler as ofertas da Uber e da 99. |
-| Internet | Conta, licença e atualização. |
+| Internet | Login, licença e atualização pelo servidor do Roxou. |
 | Notificações | Aviso da corrida aceita, com os botões "Embarque" e "Destino". |
 | Ignorar otimização de bateria (pedida por você) | O Android não fechar o Radar no meio do turno. |
 | Ver se Waze e Google Maps estão instalados | Abrir o mapa no app certo. |
