@@ -14,4 +14,7 @@ data class PainelUi(
     val parcelaFaltaCentavos: Long?,
     val dinheiroLivreCentavos: Long,
     val recursos: Recursos,
+    /** Meta da semana (soma das metas dos dias, ex.: 80) e corridas feitas na semana (Uber + 99). */
+    val metaSemana: Int = 0,
+    val corridasSemana: Int = 0,
 )

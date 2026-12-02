@@ -75,6 +75,12 @@ data class CorridaItem(
     val status: String = "Aceita",
     val valorPorKmCentavos: Long? = null,
     val valorPorHoraCentavos: Long? = null,
+    /** Detalhes da corrida aceita (vazios em corrida manual). */
+    val nota: Double? = null,
+    val busca: String? = null,
+    val viagem: String? = null,
+    val embarque: String? = null,
+    val destino: String? = null,
 )
 
 private enum class FiltroCorridas(val rotulo: String) {
@@ -95,6 +101,7 @@ private fun statusEfetivo(item: CorridaItem): String {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CorridasScreen(
+    mostrarFiltros: Boolean = true,
     itens: List<CorridaItem>,
     onAdicionar: () -> Unit,
     onConfirmar: (String) -> Unit,
@@ -158,7 +165,7 @@ fun CorridasScreen(
                 Spacer(modifier = Modifier.height(RoxouSpacing.md))
 
                 // Filtros em pílulas: Todas, Aceitas, Recusadas
-                Row(
+                if (mostrarFiltros) Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(RoxouSpacing.sm),
                 ) {
@@ -493,6 +500,30 @@ private fun CorridaCard(
                         color = RoxouColors.TextMuted,
                         maxLines = 1,
                         softWrap = false,
+                    )
+                }
+            }
+
+            // Detalhes: nota, busca e viagem, embarque e destino.
+            val detalhes = buildList {
+                val linha1 = listOfNotNull(
+                    item.nota?.let { "★ " + String.format(java.util.Locale.forLanguageTag("pt-BR"), "%.2f", it) },
+                    item.busca?.let { "busca $it" },
+                    item.viagem?.let { "viagem $it" },
+                ).joinToString(" · ")
+                if (linha1.isNotBlank()) add(linha1)
+                item.embarque?.let { add("De: $it") }
+                item.destino?.let { add("Para: $it") }
+            }
+            if (detalhes.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(RoxouSpacing.sm))
+                detalhes.forEach { d ->
+                    Text(
+                        text = d,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = RoxouColors.TextSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

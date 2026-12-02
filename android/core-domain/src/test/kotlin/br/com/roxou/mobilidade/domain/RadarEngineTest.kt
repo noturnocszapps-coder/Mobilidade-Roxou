@@ -451,4 +451,38 @@ class RadarEngineTest {
         assertEquals(1, p.rejected().size)
         assertEquals(1, p.reads().size)
     }
+
+    @Test fun cartao_animando_na_99_nao_conta_como_falha_se_a_leitura_seguinte_acerta() {
+        val p = Phone()
+        p.screen = Screen(driverApp = Platform.NINETY_NINE, cardMark = Platform.NINETY_NINE, bigWindow = true, fullScreen = true)
+        p.lines = listOf(l("17:20 99", 50), l("97min (3,6 km)", 1330))
+        p.tap { p.engine.tick(it, p.screen, windowChanged = true) }
+        p.run(1_000)
+        p.lines = oferta99
+        p.run(3_000)
+        assertEquals(1, p.reads().size)
+        p.show(Platform.NINETY_NINE, noventaNoveBuscando)
+        p.run(20_000)
+        assertEquals(0, p.count<Effect.Discard>())
+    }
+
+    @Test fun cartao_que_nunca_le_registra_os_descartes() {
+        val p = Phone()
+        p.show(Platform.NINETY_NINE, listOf(l("97min (3,6 km)", 1330)), mark = true)
+        p.run(4_000)
+        p.show(Platform.NINETY_NINE, noventaNoveBuscando)
+        p.run(5_000)
+        assertTrue(p.count<Effect.Discard>() > 0)
+    }
+
+    @Test fun encerrar_jornada_apaga_o_botao_da_corrida() {
+        val p = Phone()
+        p.show(Platform.UBER, uberX, mark = true)
+        p.run(2_000)
+        p.show(Platform.UBER, uberIndoBuscar)
+        p.run(6_000)
+        assertEquals(Mode.RIDE, p.view.mode)
+        p.engine.reset()
+        assertEquals(Mode.NONE, p.view.mode)
+    }
 }

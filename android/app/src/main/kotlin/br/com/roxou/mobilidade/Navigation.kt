@@ -156,6 +156,13 @@ fun RoxouNavHost(repo: RoxouRepository) {
             }
             return@RoxouDesignTheme
         }
+        if (conta.contaDisponivel && !conta.logado && !conta.modoTeste) {
+            // Sem login nada funciona (pedido do Fernando, 29/11): o app abre direto no "Entrar".
+            Box(Modifier.fillMaxSize().background(RoxouColors.Background).safeDrawingPadding()) {
+                ContaScreen(onFechar = {}, obrigatorio = true)
+            }
+            return@RoxouDesignTheme
+        }
         if (!boasVindas) {
             // Margem das barras do sistema: o "Depois" ficava atrás da barra de navegação.
             Box(Modifier.fillMaxSize().background(RoxouColors.Background).safeDrawingPadding()) {
@@ -194,10 +201,20 @@ fun RoxouNavHost(repo: RoxouRepository) {
                     val st = state ?: return@AppShell
                     val turnover = Turnover(st.settings.turnover)
                     val hoje = st.snapshot.workday
+                    // Só as corridas aceitas (pedido de 29/11), com nota, busca/viagem, R$/h e endereços.
+                    val ctx = LocalContext.current
+                    val detalhes by produceState(emptyMap<String, br.com.roxou.mobilidade.overlay.TripDetails.Detalhe>(), st.records.trips.size) {
+                        value = withContext(Dispatchers.IO) { br.com.roxou.mobilidade.overlay.TripDetails.ler(ctx) }
+                    }
+                    val pt = java.util.Locale.forLanguageTag("pt-BR")
+                    fun trecho(min: Int?, km: Double?) =
+                        if (min == null && km == null) null else listOfNotNull(min?.let { "$it min" }, km?.let { String.format(pt, "%.1f km", it) }).joinToString(" ")
                     val itens = st.records.trips
                         .filter { turnover.workday(it.endedAt) == hoje }
                         .sortedByDescending { it.endedAt }
                         .map { t ->
+                            val d = detalhes[t.id]
+                            val minutos = (t.pickupMinutes ?: 0) + (t.tripMinutes ?: 0)
                             CorridaItem(
                                 id = t.id,
                                 app = if (t.platform == Platform.NINETY_NINE) "99" else if (t.platform == Platform.UBER) "Uber" else "Outro",
@@ -210,33 +227,17 @@ fun RoxouNavHost(repo: RoxouRepository) {
                                     t.notes?.contains("janela") == true -> "Botão Aceitei"
                                     else -> "Lida pela tela"
                                 },
+                                valorPorHoraCentavos = if (minutos > 0) t.amountCents * 60 / minutos else null,
+                                nota = d?.nota,
+                                busca = trecho(t.pickupMinutes, t.pickupKm),
+                                viagem = trecho(t.tripMinutes, t.tripKm),
+                                embarque = d?.embarque,
+                                destino = d?.destino,
                             )
                         }
-                    // Ofertas que tocaram e não foram aceitas: entram na lista como "Recusada" (não contam na meta).
-                    val ctx = LocalContext.current
-                    val recusadas by produceState(emptyList<CorridaItem>(), st.records.trips.size, hoje) {
-                        value = withContext(Dispatchers.IO) {
-                            val aceitas = st.records.trips.map { it.amountCents to it.endedAt.epochSecond / 120 }.toSet()
-                            OfferLog.readAll(ctx)
-                                .filter { it.outcome == OfferOutcome.REJECTED && turnover.workday(it.at) == hoje }
-                                .filter { (it.fareCents to it.at.epochSecond / 120) !in aceitas }
-                                .map { r ->
-                                    CorridaItem(
-                                        id = "recusada:${r.id}",
-                                        app = if (r.platform == Platform.UBER) "Uber" else "99",
-                                        status = "Recusada",
-                                        valorPorKmCentavos = r.perKmCents,
-                                        hora = horaFmt.format(r.at.atZone(BRASILIA)),
-                                        valorCentavos = r.fareCents,
-                                        km = r.totalKm,
-                                        confirmada = true,
-                                        origem = "Não aceita",
-                                    )
-                                }
-                        }
-                    }
                     CorridasScreen(
-                        itens = (itens + recusadas).sortedByDescending { it.hora },
+                        mostrarFiltros = false,
+                        itens = itens,
                         onAdicionar = { novaCorrida = true },
                         onConfirmar = { id -> scope.launch { repo.setTripConfirmed(id, true) } },
                         onApagar = { id -> scope.launch { repo.deleteTrip(id) } },

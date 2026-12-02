@@ -35,6 +35,8 @@ import br.com.roxou.mobilidade.overlay.Diag
 import br.com.roxou.mobilidade.overlay.PanelPrefs
 import br.com.roxou.mobilidade.overlay.Radar
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 
 /**
  * Central de diagnóstico do Radar: mostra em qual etapa a leitura falhou
@@ -99,6 +101,28 @@ fun DiagnosticoScreen(onVoltar: () -> Unit) {
             ) { Text("Exportar registro") }
             OutlinedButton(onClick = { Diag.clear(context); registro = "" }) { Text("Limpar", color = RoxouColors.TextSecondary) }
         }
+        // Manda o registro direto para o servidor do Roxou (sem dados de passageiro), sem precisar de WhatsApp.
+        val scope = rememberCoroutineScope()
+        var enviando by remember { mutableStateOf(false) }
+        Button(
+            onClick = {
+                enviando = true
+                val texto = "Roxou Mobilidade · diagnóstico\n" + resumo(d, acess, Radar.isOn(context)) + "\n\n" + Diag.readLog(context).takeLast(80_000)
+                scope.launch {
+                    val api = br.com.roxou.mobilidade.data.conta.RoxouApi(br.com.roxou.mobilidade.data.conta.LicencaStore.get(context.applicationContext))
+                    val r = runCatching { api.relatar(texto, runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()) }
+                    enviando = false
+                    android.widget.Toast.makeText(
+                        context,
+                        r.fold({ "Problema reportado. Obrigado!" }, { it.message ?: "Não foi possível enviar. Tente de novo." }),
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                }
+            },
+            enabled = !enviando,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = RoxouColors.SurfaceElevated),
+        ) { Text(if (enviando) "Enviando..." else "Reportar problema", color = RoxouColors.TextPrimary) }
         Text("Registro (últimas linhas)", color = RoxouColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
         Text(registro.ifBlank { "vazio" }, color = RoxouColors.TextSecondary, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
     }

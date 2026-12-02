@@ -59,7 +59,7 @@ class OfferReaderService : AccessibilityService() {
     @Volatile private var state: AppState? = null
 
     /** Toda a decisão (ler, oferta, aceite, recusa, corrida, janelinha) fica no motor, testado no GitHub. */
-    private val engine = RadarEngine()
+    private var engine = RadarEngine()
     private var lastCheck = 0L
     private var lastShot = 0L
     private var screen = RadarEngine.Screen()
@@ -333,6 +333,12 @@ class OfferReaderService : AccessibilityService() {
     private fun logAccepted(offer: ParsedOffer, byButton: Boolean) {
         val trip = br.com.roxou.mobilidade.domain.offer.AcceptDetector.toTrip(repo.newId(), offer, repo.now(), byButton)
         scope.launch { repo.saveTrip(trip) }
+        scope.launch(Dispatchers.IO) {
+            TripDetails.salvar(this@OfferReaderService, TripDetails.Detalhe(
+                trip.id, offer.passengerRating, offer.pickupMinutes, offer.pickupKm, offer.tripMinutes, offer.tripKm,
+                offer.pickupAddress, offer.dropoffAddress,
+            ))
+        }
         record(offer, OfferOutcome.ACCEPTED)
         if (PanelPrefs.rideNotification(this) && (offer.pickupAddress != null || offer.dropoffAddress != null)) {
             RideNotification.show(this, listOfNotNull(offer.pickupAddress, offer.dropoffAddress).joinToString(" → "))
@@ -452,6 +458,17 @@ class OfferReaderService : AccessibilityService() {
         @Volatile private var instance: OfferReaderService? = null
 
         /** Chamado pelos botões da notificação. Sem o serviço ligado, os endereços não existem mais. */
+        /** "Encerrar jornada" no Início: zera oferta, pergunta, fila e botão da corrida. */
+        fun encerrarJornada(context: Context) {
+            RideNotification.hide(context)
+            val s = instance ?: return
+            s.handler.post {
+                s.engine.reset()
+                s.refreshPanel()
+                Diag.log("Jornada encerrada pelo motorista")
+            }
+        }
+
         fun openMapFromOutside(context: Context, toDropoff: Boolean) {
             val s = instance
             if (s == null) {

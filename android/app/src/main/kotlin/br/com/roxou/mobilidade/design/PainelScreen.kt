@@ -89,6 +89,8 @@ fun PainelScreen(
                 metaHoje = if (ui.recursos.metaDiaria) ui.metaHoje else 0,
                 corridasUberHoje = ui.corridasUberHoje,
                 corridas99Hoje = ui.corridas99Hoje,
+                metaSemana = if (ui.recursos.metaDiaria) ui.metaSemana else 0,
+                corridasSemana = ui.corridasSemana,
             )
 
             // Meta da locadora (só Uber) separada e menor
@@ -314,6 +316,8 @@ private fun CorridasHojeCard(
     metaHoje: Int,
     corridasUberHoje: Int,
     corridas99Hoje: Int,
+    metaSemana: Int = 0,
+    corridasSemana: Int = 0,
 ) {
     val temMeta = metaHoje > 0
     val metaBatida = temMeta && corridasHoje >= metaHoje
@@ -406,6 +410,21 @@ private fun CorridasHojeCard(
             }
 
             Spacer(modifier = Modifier.height(RoxouSpacing.md))
+
+            if (temMeta) {
+                val faltam = (metaHoje - corridasHoje).coerceAtLeast(0)
+                Text(
+                    text = (if (faltam == 0) "Meta de hoje batida" else "Faltam $faltam hoje") +
+                        if (metaSemana > 0) " · semana $corridasSemana de $metaSemana" else "",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (faltam == 0) RoxouColors.Green else RoxouColors.TextPrimary,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(RoxouSpacing.sm))
+            }
 
             Text(
                 text = "Uber $corridasUberHoje · 99 $corridas99Hoje",

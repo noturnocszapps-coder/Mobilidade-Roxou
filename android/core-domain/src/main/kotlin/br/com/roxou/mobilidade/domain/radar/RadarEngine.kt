@@ -77,6 +77,9 @@ class RadarEngine(var settings: Settings = Settings()) {
 
     // Sessão da oferta na tela.
     private var visible = false
+    /** Descartes das primeiras leituras (cartão animando): só vão ao registro se a oferta nunca for lida. */
+    private val held = mutableListOf<Effect>()
+    private var sessionRead = false
     private var visibleByScan = false
     private var app: Platform? = null
     private var tries = 0
@@ -112,6 +115,15 @@ class RadarEngine(var settings: Settings = Settings()) {
     private var switchAt = -1_000_000L
 
     val inRide: Boolean get() = rides.isNotEmpty()
+
+    /** "Encerrar jornada": esquece oferta, pergunta, fila e corridas, como se o app acabasse de abrir. */
+    fun reset() {
+        visible = false; visibleByScan = false; app = null; tries = 0; rereads = 0; readKey = null
+        held.clear(); sessionRead = false; shotPending = false
+        offer = null; hideAt = 0; pinned = false; dismissed = false; closedKey = null
+        checkKey = null; checkedOnce = null; checks = 0; watchUntil = 0; askUntil = 0; askedKey = null
+        rides.clear()
+    }
 
     /**
      * Chamado a cada evento da acessibilidade e de segundo em segundo.
@@ -150,6 +162,8 @@ class RadarEngine(var settings: Settings = Settings()) {
                     ReadPlan.Action.FIRST_TRIES -> shoot(now, if (tries == 0) 400L else 1_100L, Why.OFFER, s.cardMark, out)
                     ReadPlan.Action.GIVE_UP_NOTICE -> {
                         tries++
+                        out += held
+                        held.clear()
                         out += Effect.Discard("${name(s.cardMark)}: marca de cartão na tela sem oferta (tela da corrida?). Sigo lendo de tempos em tempos.")
                     }
                     ReadPlan.Action.REREAD -> { rereads++; shoot(now, 0, Why.OFFER, s.cardMark, out) }
@@ -185,8 +199,10 @@ class RadarEngine(var settings: Settings = Settings()) {
         if (why == Why.OFFER) {
             val legs = lines.count { Regex("""\d+\s*min""").containsMatchIn(it.text) && it.text.contains("(") }
             val money = lines.count { it.text.contains("R$") }
-            out += Effect.Discard("${name(app)}: leitura $tries: $legs linha(s) de tempo, $money de valor (precisa 2 de tempo e 1 de valor)")
-            out += Effect.Lines(lines)
+            // A 99 anima o cartão: as 1ªs leituras saem cortadas e a seguinte lê certo. Isso não é falha.
+            if (sessionRead || held.size >= 6) return out
+            held += Effect.Discard("${name(app)}: leitura $tries: $legs linha(s) de tempo, $money de valor (precisa 2 de tempo e 1 de valor)")
+            held += Effect.Lines(lines)
             return out
         }
         // Leitura ruim do cartão que ainda está na tela ("94min", valor ilegível; registro de 28/11):
@@ -280,6 +296,8 @@ class RadarEngine(var settings: Settings = Settings()) {
         tries = 0
         rereads = 0
         readKey = null
+        held.clear()
+        sessionRead = false
         out += Effect.Log("Cartão de oferta na tela: ${name(p)} ($how)")
     }
 
@@ -291,6 +309,8 @@ class RadarEngine(var settings: Settings = Settings()) {
         pinned = false
         if (hideAt > now + 1_000) hideAt = now + 1_000
         out += Effect.Log("Oferta saiu da tela: $why")
+        if (!sessionRead) out += held
+        held.clear()
         val o = offer ?: return
         if (o.key in logged || o.key == closedKey || checkedOnce == o.key) return
         if (now - shownAt > 90_000) { close(o, out); return }
@@ -316,6 +336,8 @@ class RadarEngine(var settings: Settings = Settings()) {
         if (p.key in logged) return
         if (!visible) startOffer(p.platform, if (why == Why.OFFER) "ID do cartão" else "leitura da tela", out)
         if (why != Why.OFFER) lastSeen = now
+        sessionRead = true
+        held.clear()
         val changed = p.key != readKey
         readKey = p.key
         readAt = now

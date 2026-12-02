@@ -156,8 +156,13 @@ fun RoxouDesignTheme(content: @Composable () -> Unit) {
         colorScheme = RoxouDarkColorScheme,
         typography = RoxouTypography,
         shapes = RoxouShapes,
-        content = content,
-    )
+    ) {
+        // Texto sem cor definida (telas de login, conta e planos) saía preto no fundo escuro.
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides RoxouColors.TextPrimary,
+            content = content,
+        )
+    }
 }
 
 @Composable

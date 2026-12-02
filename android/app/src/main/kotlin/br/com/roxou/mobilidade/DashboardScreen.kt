@@ -99,7 +99,7 @@ fun DashboardScreen(repo: RoxouRepository, recursos: Recursos) {
             else -> Column(Modifier.fillMaxSize().background(RoxouColors.Background)) {
                 if (recursos.janelaFlutuante) {
                     RadarToggle(
-                        repo, st.settings.offer.minPassengerRating,
+                        repo, st.settings.offer.minPassengerRating, s,
                         onResumo = { stats -> resumo = stats; tela = "ofertas" },
                         onDiagnostico = { tela = "diag" },
                     )
@@ -124,7 +124,7 @@ fun DashboardScreen(repo: RoxouRepository, recursos: Recursos) {
  * Embaixo: ajustes da janela, resumo das ofertas e o aviso de bateria (para o celular não fechar o Radar).
  */
 @Composable
-private fun RadarToggle(repo: RoxouRepository, notaMinima: Double, onResumo: (OfferStats) -> Unit, onDiagnostico: () -> Unit) {
+private fun RadarToggle(repo: RoxouRepository, notaMinima: Double, snapshot: Snapshot, onResumo: (OfferStats) -> Unit, onDiagnostico: () -> Unit) {
     val context = LocalContext.current
     val on by Radar.flow(context).collectAsStateWithLifecycle()
     val ligado = on ?: true
@@ -144,6 +144,13 @@ private fun RadarToggle(repo: RoxouRepository, notaMinima: Double, onResumo: (Of
         else -> "Ligado e funcionando"
     }
     var ajustes by remember { mutableStateOf(false) }
+    var avisoDesligar by remember { mutableStateOf(false) }
+    var encerrar by remember { mutableStateOf(false) }
+    // Desligar a captura: o Radar para, e o aviso leva direto à Acessibilidade para desligar de vez.
+    val mudarRadar = { novo: Boolean ->
+        Radar.set(context, novo)
+        if (!novo && acessOk) avisoDesligar = true
+    }
     var segundoPlano by remember { mutableStateOf(false) }
     var bateriaOk by remember { mutableStateOf(bateriaLiberada(context)) }
     var voltou by remember { mutableStateOf(0) }
@@ -171,7 +178,7 @@ private fun RadarToggle(repo: RoxouRepository, notaMinima: Double, onResumo: (Of
             .background(RoxouColors.SurfaceCard),
     ) {
         Row(
-            Modifier.fillMaxWidth().clickable { Radar.set(context, !ligado) }.padding(horizontal = 18.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().clickable { mudarRadar(!ligado) }.padding(horizontal = 18.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(12.dp).clip(CircleShape).background(cor))
@@ -181,7 +188,7 @@ private fun RadarToggle(repo: RoxouRepository, notaMinima: Double, onResumo: (Of
             }
             Switch(
                 checked = ligado,
-                onCheckedChange = { Radar.set(context, it) },
+                onCheckedChange = { mudarRadar(it) },
                 colors = SwitchDefaults.colors(checkedTrackColor = RoxouColors.Green, checkedThumbColor = Color.White),
             )
         }
@@ -218,6 +225,44 @@ private fun RadarToggle(repo: RoxouRepository, notaMinima: Double, onResumo: (Of
                     .padding(start = 18.dp, end = 18.dp, bottom = 12.dp),
             )
         }
+        Text(
+            "Encerrar jornada",
+            color = RoxouColors.PurpleSoft, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.fillMaxWidth().clickable { encerrar = true }.padding(horizontal = 18.dp, vertical = 14.dp),
+        )
+    }
+    if (avisoDesligar) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { avisoDesligar = false },
+            title = { Text("Captura desligada") },
+            text = { Text("O Roxou parou de ler as ofertas. Para o Android parar de vez a leitura da tela, desligue também o \"Roxou\" em Acessibilidade.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    avisoDesligar = false
+                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }) { Text("Abrir Acessibilidade") }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { avisoDesligar = false }) { Text("Agora não") } },
+        )
+    }
+    if (encerrar) {
+        val r = remember(snapshot) { ResumoJornada.de(snapshot) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { encerrar = false },
+            title = { Text("Resumo do dia") },
+            text = { Text(r.texto) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    encerrar = false
+                    // Zera o Radar para a próxima jornada: botão da corrida, pergunta, fila e registro.
+                    Radar.set(context, false)
+                    br.com.roxou.mobilidade.overlay.OfferReaderService.encerrarJornada(context)
+                    Diag.clear(context)
+                    android.widget.Toast.makeText(context, "Jornada encerrada. Bom descanso!", android.widget.Toast.LENGTH_LONG).show()
+                }) { Text("Encerrar") }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { encerrar = false }) { Text("Continuar rodando") } },
+        )
     }
     if (ajustes) JanelaAjustesDialog(repo, notaMinima) { ajustes = false }
     if (segundoPlano) SegundoPlanoDialog { segundoPlano = false }
@@ -239,5 +284,7 @@ internal fun Snapshot.toPainelUi(recursos: Recursos): PainelUi {
         parcelaFaltaCentavos = installment?.pendingCents,
         dinheiroLivreCentavos = financeWeek.availableCashCents,
         recursos = recursos,
+        metaSemana = goals.weeklyTarget,
+        corridasSemana = goals.done,
     )
 }

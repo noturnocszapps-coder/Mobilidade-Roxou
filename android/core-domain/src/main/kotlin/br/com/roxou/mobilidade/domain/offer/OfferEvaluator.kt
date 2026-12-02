@@ -48,6 +48,8 @@ data class OfferEvaluation(
     val lowRating: Boolean = false,
     /** O tempo de algum trecho foi estimado pela distância (o tempo lido não fazia sentido). */
     val timeEstimated: Boolean = false,
+    /** Motivo em poucas palavras, para a janelinha ("busca 2,8 km", "km R$ 1,06"). Vazio quando compensa. */
+    val shortReason: String = "",
 ) {
     val blocked: Boolean get() = pickupArea.blocked || dropoffArea.blocked
 }
@@ -80,6 +82,11 @@ object OfferEvaluator {
         val kmScore = score(perKm, rules.minPerKmCents, rules.goodPerKmCents)
         val hourScore = score(perHour, rules.minPerHourCents, rules.goodPerHourCents)
         var level = minOf(kmScore, hourScore)
+        var short = when {
+            level == 2 -> ""
+            kmScore <= hourScore -> "km ${money(perKm)}"
+            else -> "hora ${money(perHour)}"
+        }
         var reason = when {
             level == 2 -> "Paga bem no km e na hora, já com a busca"
             kmScore <= hourScore && kmScore < 2 ->
@@ -91,6 +98,7 @@ object OfferEvaluator {
         if (rules.maxPickupKm > 0 && offer.pickupKm > rules.maxPickupKm && level > 0) {
             level -= 1
             reason = "Busca longe: ${km(offer.pickupKm)} até o passageiro"
+            short = "busca ${km(offer.pickupKm)}"
         }
 
         val rating = offer.passengerRating
@@ -98,6 +106,7 @@ object OfferEvaluator {
         if (lowRating) {
             if (level > 0) level -= 1
             reason = "Nota do passageiro ${String.format(pt, "%.2f", rating)}, abaixo de ${String.format(pt, "%.2f", rules.minPassengerRating)}"
+            short = "nota ${String.format(pt, "%.2f", rating)}"
         }
 
         // Carro alugado: corrida um pouco fraca ajuda a fechar a próxima faixa da locadora.
@@ -107,6 +116,7 @@ object OfferEvaluator {
             val close = perKm >= rules.minPerKmCents * 0.85 && perHour >= rules.minPerHourCents * 0.85
             if (close && toNext <= rules.tierHelpRides) {
                 level = 1
+                short = "ajuda na faixa"
                 reason = "Fraca, mas ajuda a fechar ${p.next.minRides} corridas (faltam $toNext, vale ${money(p.next.discountCents)})"
             }
         }
@@ -123,7 +133,7 @@ object OfferEvaluator {
             1 -> Verdict.BORDERLINE
             else -> Verdict.BAD
         }
-        return OfferEvaluation(offer, verdict, totalKm, totalMin, perKm, perHour, net, reason, pickupArea, dropoffArea, lowRating, timeEstimated)
+        return OfferEvaluation(offer, verdict, totalKm, totalMin, perKm, perHour, net, reason, pickupArea, dropoffArea, lowRating, timeEstimated, short)
     }
 
     fun money(c: Cents): String = String.format(pt, "R$ %.2f", c / 100.0)

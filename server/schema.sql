@@ -110,3 +110,14 @@ CREATE TABLE IF NOT EXISTS pagamentos (
   evento TEXT NOT NULL,
   recebido_em TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- "Reportar problema" no app: registro do diagnóstico (sem dados de passageiro), para análise.
+CREATE TABLE IF NOT EXISTS relatos (
+  id BIGSERIAL PRIMARY KEY,
+  conta_id UUID NOT NULL REFERENCES contas(id) ON DELETE CASCADE,
+  versao TEXT NOT NULL DEFAULT '',
+  comentario TEXT NOT NULL DEFAULT '',
+  texto TEXT NOT NULL,
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS relatos_conta_idx ON relatos (conta_id, criado_em);

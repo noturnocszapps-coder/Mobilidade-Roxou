@@ -41,9 +41,10 @@ class FloatingPanel(
     private fun dp(v: Int) = (v * density).toInt()
     private val pt = Locale.forLanguageTag("pt-BR")
 
-    private val green = Color.parseColor("#2ECC71")
-    private val yellow = Color.parseColor("#F5C518")
-    private val red = Color.parseColor("#FF4D4D")
+    // Cores bem vivas: dá para entender o veredito de relance, dirigindo (pedido de 29/11).
+    private val green = Color.parseColor("#00E676")
+    private val yellow = Color.parseColor("#FFD600")
+    private val red = Color.parseColor("#FF1744")
     private val purple = Color.parseColor("#8E44AD")
 
     private val panelBg = GradientDrawable().apply {
@@ -211,7 +212,7 @@ class FloatingPanel(
                 e.verdict == Verdict.GOOD -> "COMPENSA"
                 e.verdict == Verdict.BORDERLINE -> "NO LIMITE"
                 else -> "NÃO COMPENSA"
-            }
+            } + if (!e.blocked && e.shortReason.isNotBlank()) " · ${e.shortReason}" else ""
             mainView.text = String.format(pt, "R$ %.2f/km", e.perKmCents / 100.0)
             val rating = e.offer.passengerRating?.let { String.format(pt, " · ★ %.2f", it) }.orEmpty()
             // R$/h já conta a busca + a viagem; o total de minutos fica à vista para conferir.

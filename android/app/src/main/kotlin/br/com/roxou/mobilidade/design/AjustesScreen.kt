@@ -219,6 +219,14 @@ fun AjustesScreen(
 
             // Seção 2: Configurações dos recursos ligados
             if (mostrarConfigCard) {
+            Text(
+                text = "Metas, locadora e regiões",
+                style = MaterialTheme.typography.labelMedium,
+                color = RoxouColors.TextSecondary,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.padding(horizontal = RoxouSpacing.xs),
+            )
                 RoxouCard(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = RoxouSpacing.md,
@@ -267,6 +275,14 @@ fun AjustesScreen(
             }
 
             // Seção 3: Conta e Plano
+            Text(
+                text = "Conta e plano",
+                style = MaterialTheme.typography.labelMedium,
+                color = RoxouColors.TextSecondary,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.padding(horizontal = RoxouSpacing.xs),
+            )
             RoxouCard(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = RoxouSpacing.lg,
@@ -293,7 +309,7 @@ fun AjustesScreen(
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = ui.emailConta ?: "Conta local",
+                                text = ui.emailConta ?: "Entre na sua conta",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = RoxouColors.TextPrimary,
                                 maxLines = 1,

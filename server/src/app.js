@@ -20,7 +20,7 @@ class Erro extends Error {
 /** Monta a API. `db` é um pg.Pool (ou algo com .query). */
 export function criarApp({ db, asaas, email, chavePrivadaPem, webhookToken, downloadsDir, canalCompletoChave, agora = () => new Date() }) {
   const app = express();
-  app.use(express.json({ limit: '100kb' }));
+  app.use(express.json({ limit: '200kb' }));
   const q = async (sql, params) => (await db.query(sql, params)).rows;
 
   async function config() {
@@ -264,6 +264,22 @@ export function criarApp({ db, asaas, email, chavePrivadaPem, webhookToken, down
     const { tokenHash } = await autenticar(req);
     await q('DELETE FROM mobilidade.sessoes WHERE token_hash = $1', [tokenHash]);
     res.json({ ok: true });
+  }));
+
+  // "Reportar problema" no app: guarda o registro do diagnóstico (já sem dados de passageiro) para análise.
+  app.post('/v1/relato', rota(async (req, res) => {
+    const { conta } = await autenticar(req);
+    const texto = String(req.body?.texto ?? '').slice(0, 90_000);
+    const versao = String(req.body?.versao ?? '').slice(0, 40);
+    const comentario = String(req.body?.comentario ?? '').slice(0, 2_000);
+    if (!texto.trim()) throw new Erro(400, 'Registro vazio.');
+    const recentes = await q(
+      `SELECT count(*)::int AS n FROM mobilidade.relatos WHERE conta_id = $1 AND criado_em > now() - interval '1 hour'`, [conta.id]);
+    if ((recentes[0]?.n ?? 0) >= 10) throw new Erro(429, 'Muitos relatos seguidos. Tente mais tarde.');
+    const [r] = await q(
+      'INSERT INTO mobilidade.relatos (conta_id, versao, comentario, texto) VALUES ($1, $2, $3, $4) RETURNING id',
+      [conta.id, versao, comentario, texto]);
+    res.json({ ok: true, id: r.id });
   }));
 
   // Avisos do Asaas (cadastre em Integrações > Webhooks, com o token de ASAAS_WEBHOOK_TOKEN).

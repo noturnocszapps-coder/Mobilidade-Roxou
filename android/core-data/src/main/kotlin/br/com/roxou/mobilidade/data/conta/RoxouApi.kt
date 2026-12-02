@@ -102,6 +102,12 @@ class RoxouApi(private val store: LicencaStore, private val base: String = Build
 
     suspend fun cancelar() { chamar("POST", "/v1/assinatura/cancelar", autenticado = true) }
 
+    /** "Reportar problema": manda o registro do diagnóstico (já sem dados de passageiro) ao servidor. */
+    suspend fun relatar(texto: String, versao: String, comentario: String = "") {
+        chamar("POST", "/v1/relato", JSONObject().put("texto", texto.takeLast(90_000)).put("versao", versao).put("comentario", comentario),
+            autenticado = true)
+    }
+
     suspend fun sair() {
         runCatching { chamar("POST", "/v1/sair", autenticado = true) }
         store.sair()

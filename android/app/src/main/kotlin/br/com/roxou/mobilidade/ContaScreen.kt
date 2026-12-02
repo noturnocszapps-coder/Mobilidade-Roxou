@@ -141,6 +141,8 @@ internal fun resumo(e: EstadoConta) = when {
     e.testador -> "Versão de teste · faltam ${e.diasRestantes} h"
     e.modoTeste -> "Versão de teste: tudo liberado"
     !e.contaDisponivel -> "Conta indisponível nesta versão"
+    // Cortesia sem prazo (liberado_ate bem longe): "faltam 26695 dias" não faz sentido.
+    e.situacao == Situacao.EM_DIA && e.diasRestantes > 3650 -> "${nomePlano(e.plano)} · acesso vitalício"
     e.situacao == Situacao.EM_DIA && e.plano != "gratis" -> "${nomePlano(e.plano)} · faltam ${e.diasRestantes} dias"
     e.situacao == Situacao.EM_TOLERANCIA -> "Pagamento pendente: o Pro continua por ${e.diasRestantes} dias"
     e.situacao == Situacao.VENCIDA -> "Seu Pro venceu"
@@ -148,7 +150,7 @@ internal fun resumo(e: EstadoConta) = when {
 }
 
 @Composable
-fun ContaScreen(onFechar: () -> Unit) {
+fun ContaScreen(onFechar: () -> Unit, obrigatorio: Boolean = false) {
     val ctx = LocalContext.current
     val vm: ContaViewModel = viewModel { ContaViewModel(ctx.applicationContext) }
     val e by vm.estado.collectAsStateWithLifecycle()
@@ -164,7 +166,10 @@ fun ContaScreen(onFechar: () -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        TextButton(onClick = if (vm.passo == Passo.INICIO) onFechar else vm::voltar) { Text("← Voltar") }
+        // Login obrigatório: na primeira tela não há "Voltar" (o app só funciona depois de entrar).
+        if (!(obrigatorio && vm.passo == Passo.INICIO)) {
+            TextButton(onClick = if (vm.passo == Passo.INICIO) onFechar else vm::voltar) { Text("← Voltar") }
+        }
         vm.erro?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         when {
             !e.contaDisponivel -> Text("Conta indisponível nesta versão.")
@@ -180,8 +185,8 @@ fun ContaScreen(onFechar: () -> Unit) {
 
 @Composable
 private fun Entrar(vm: ContaViewModel) {
-    Text("Entre para liberar o Pro", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-    Text("7 dias grátis, sem cartão.")
+    Text("Entre na sua conta", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+    Text("Use o seu e-mail. Mandamos um código de 6 dígitos, sem senha. Novos: 7 dias grátis, sem cartão.")
     OutlinedTextField(vm.email, vm::mudarEmail, label = { Text("E-mail") }, singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth())
     Button(onClick = vm::pedirCodigo, enabled = !vm.carregando && "@" in vm.email,
